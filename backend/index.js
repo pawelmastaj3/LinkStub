@@ -1,21 +1,25 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import path from "path";
+import { fileURLToPath } from "url";
 import { nanoid } from "nanoid";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { db } from "./db.js";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 const PORT = process.env.PORT || 3000;
-const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`)
-.replace(/\/+$/,"");
-const FRONTEND_URL = process.env.FRONTEDN_URL?.replace(/\/+$/,"");
+const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
+const FRONTEND_URL = process.env.FRONTEND_URL?.replace(/\/+$/, "");
 
 app.use(cors(FRONTEND_URL ? { origin: FRONTEND_URL } : undefined));
 app.use(express.json());
 
-const RESERVED_CODES = new Set(["api", "health"]);
+const RESERVED_CODES = new Set(["api", "health", "assets"]);
 
 const insertLinkStmt = db.prepare(`
   INSERT INTO links (code, original_url, created_at)
@@ -32,16 +36,19 @@ const getAllLinksStmt = db.prepare(`
   FROM links
   ORDER BY created_at DESC
 `);
+
 const deleteLinkStmt = db.prepare(`
-  DELETE FROM 
-  links WHERE code = ?
+  DELETE FROM links
+  WHERE code = ?
 `);
+
 const getStatsStmt = db.prepare(`
   SELECT
     COUNT(*) AS totalLinks,
     COALESCE(SUM(clicks), 0) AS totalClicks
   FROM links
 `);
+
 const getLinkByCodeStmt = db.prepare(`
   SELECT original_url AS originalUrl
   FROM links
@@ -50,7 +57,7 @@ const getLinkByCodeStmt = db.prepare(`
 
 const incrementClicksStmt = db.prepare(`
   UPDATE links
-  SET clicks = clicks + 1, 
+  SET clicks = clicks + 1,
       last_clicked_at = ?
   WHERE code = ?
 `);
@@ -89,25 +96,11 @@ const createLinkSchema = z.object({
     .or(z.literal("")), // Allows for an empty string, which will be ignored
 });
 
+const frontendDistPath = path.join(__dirname, "../frontend/dist");
+app.use(express.static(frontendDistPath));
+
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
-});
-
-app.get("/:code", (req, res) => {
-  try{
-    const code = req.params.code;
-    const link = getLinkByCodeStmt.get(code);
-
-    if (!link) {
-      return res.status(404).send("Link not found");
-    }
-    incrementClicksStmt.run(new Date().toISOString(), code);
-    const now = new Date().toISOString();
-    res.redirect(302, link.originalUrl);
-  }catch (error) {
-    console.error("Error while redirecting:", error);
-    res.status(500).send("An error occurred while redirecting");
-  }
 });
 
 // 1. Tworzenie krótkiego linku
@@ -121,6 +114,13 @@ app.post("/api/links", async (req, res) => {
   }
 
   const { url, customCode } = result.data;
+
+  if (customCode && RESERVED_CODES.has(customCode.toLowerCase())) {
+    return res.status(400).json({
+      error: "This code is reserved. Please choose another.",
+    });
+  }
+
   const code = customCode || nanoid(6);
   const createdAt = new Date().toISOString();
 
@@ -165,7 +165,7 @@ app.get("/api/links", async (req, res) => {
   }
 });
 
-// 4. Statystyki
+// 3. Statystyki
 app.get("/api/stats", (req, res) => {
   try {
     const stats = getStatsStmt.get();
@@ -176,6 +176,7 @@ app.get("/api/stats", (req, res) => {
   }
 });
 
+// 4. Usuwanie linku
 app.delete("/api/links/:code", (req, res) => {
   try {
     const result = deleteLinkStmt.run(req.params.code);
@@ -188,6 +189,24 @@ app.delete("/api/links/:code", (req, res) => {
   } catch (error) {
     console.error("Error while deleting link:", error);
     res.status(500).json({ error: "An error occurred while deleting the link" });
+  }
+});
+
+// 5. Przekierowanie krótkiego linku (na samym końcu tras)
+app.get("/:code", (req, res) => {
+  try {
+    const code = req.params.code;
+    const link = getLinkByCodeStmt.get(code);
+
+    if (!link) {
+      return res.status(404).send("Link not found");
+    }
+
+    incrementClicksStmt.run(new Date().toISOString(), code);
+    res.redirect(302, link.originalUrl);
+  } catch (error) {
+    console.error("Error while redirecting:", error);
+    res.status(500).send("An error occurred while redirecting");
   }
 });
 
