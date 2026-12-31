@@ -1,4 +1,4 @@
-# Mini-Bitly
+# LinkStub
 
 Prosty skracacz linków z generatorami kodów QR, wyszukiwarką i statystykami kliknięć.
 
