@@ -1,22 +1,34 @@
 # LinkStub
 
-Prosty skracacz linków z generatorami kodów QR, wyszukiwarką i statystykami kliknięć.
+A lightweight, ticket-stub–themed URL shortener with QR codes, live search, and click tracking.
 
-## Funkcje
-- Skracanie linków (losowy lub własny kod) i przekierowania `302`
-- Zliczanie kliknięć per link oraz globalne statystyki
-- Generowanie kodów QR z podglądem w modalu
-- Wyszukiwarka po skrócie i adresie docelowym
-- Kopiowanie jednym kliknięciem i modal potwierdzenia usunięcia (`Escape` zamyka okna)
-- Interfejs w czystym CSS w stylu etykiety / biletu
+## Features
 
-## Technologie
-- **Backend:** Node.js, Express, SQLite (`better-sqlite3`)
-- **Frontend:** React, Vite, czysty CSS
+- Shorten `http://` and `https://` URLs with random or custom aliases
+- QR code generated for every link (with an enlarged preview modal)
+- One-click copy, live search, and delete confirmation
+- Click tracking, aggregate stats, and SQLite persistence (`better-sqlite3`)
 
-## Uruchomienie lokalne
-1. Zainstaluj zależności w głównym folderze oraz w `backend` i `frontend`:
-   ```bash
-   npm install
-   npm --prefix backend install
-   npm --prefix frontend install
+## Tech Stack
+
+React, Vite, CSS · Node.js, Express, SQLite, Zod, `nanoid`, `qrcode`
+
+## Run Locally
+
+**Backend** (optional `backend/.env` for `PORT`, `BASE_URL`, `FRONTEND_URL`, `DB_PATH`):
+
+```bash
+cd backend
+npm install
+node index.js
+```
+
+**Frontend** (new terminal; optional `VITE_API_URL` in `frontend/.env`):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+API runs on `http://localhost:3000` (check `/health`), and the frontend opens at the address Vite prints (usually `http://localhost:5173`).
