@@ -7,11 +7,22 @@ import { nanoid } from "nanoid";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { db } from "./db.js";
+import rateLimit from "express-rate-limit";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("trust p,roxy", 1);
+
+const createLinkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {error: "Too many links created. Please try again later."},
+});
+
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
 const FRONTEND_URL = process.env.FRONTEND_URL?.replace(/\/+$/, "");
@@ -175,7 +186,7 @@ app.get("/health", (req, res) => {
 app.use("/api", ensureOwner);
 
 // 1. Tworzenie krótkiego linku
-app.post("/api/links", async (req, res) => {
+app.post("/api/links",createLinkLimiter, async (req, res) => {
   const result = createLinkSchema.safeParse(req.body);
 
   if (!result.success) {

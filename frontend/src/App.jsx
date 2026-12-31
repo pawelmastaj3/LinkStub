@@ -209,7 +209,7 @@ export default function App() {
                     {link.shortUrl}
                   </a>
                   <span className="clicks-badge">
-                    {link.clicks} clicks
+                    {link.clicks} {link.clicks === 1 ? "click": "clicks" }
                   </span>
                 </div>
 
