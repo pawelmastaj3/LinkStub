@@ -292,6 +292,25 @@ app.get("/:code", (req, res) => {
   }
 });
 
+// Usuwanie linku (odporne na wielkość liter w slugu)
+app.delete("/api/links/:code", (req, res) => {
+  try {
+    const requestedCode = req.params.code;
+    const result = db
+      .prepare("DELETE FROM links WHERE code = ? COLLATE NOCASE AND owner_token = ?")
+      .run(requestedCode, req.ownerToken);
+
+    if (result.changes === 0) {
+      return res.status(404).json({ error: "Link not found" });
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    console.error("Error while deleting link:", error);
+    res.status(500).json({ error: "An error occurred while deleting the link" });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Server is running on ${BASE_URL}`);
 });
