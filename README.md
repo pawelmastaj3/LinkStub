@@ -1,3 +1,5 @@
+<img width="1917" height="1137" alt="Zrzut ekranu 2027-01-01 003822" src="https://github.com/user-attachments/assets/3e8f7e19-c2c0-4f66-a932-418162aa188b" />
+<img width="1917" height="1140" alt="Zrzut ekranu 2027-01-01 003804" src="https://github.com/user-attachments/assets/eb9440cd-7926-48b4-9d7e-987e2b186dd7" />
 # LinkStub
 
 A lightweight, ticket-stub–themed URL shortener with QR codes, live search, and click tracking.
