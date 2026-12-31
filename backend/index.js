@@ -186,7 +186,7 @@ app.delete("/api/links/:code", (req, res) => {
 
     res.status(204).send();
   } catch (error) {
-    console.error("Error during redirect:", error);
-    res.status(500).json({ error: "An error occurred during deleting the link" });
+    console.error("Error while deleting link:", error);
+    res.status(500).json({ error: "An error occurred while deleting the link" });
   }
 });

@@ -130,7 +130,7 @@ export default function App() {
       <header className="hero">
         <div className="brand">
           <span className="brand-tag">Shorting tool &amp; QR &amp; Notes</span>
-          <h1 className="brand-title">Mini-Bitly</h1>
+          <h1 className="brand-title">LinkStub</h1>
         </div>
 
         <div className="stats-strip" aria-label="Statystyki">

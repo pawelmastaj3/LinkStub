@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dbPath = process.env.DB_PATH
-  ? path.resolve(process.env.DB_PATH)
+  ? path.resolve(__dirname,process.env.DB_PATH)
   : path.join(__dirname, "links.db");
 
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });  
@@ -23,3 +23,4 @@ db.exec(`
     last_clicked_at TEXT
   );
 `);
+
