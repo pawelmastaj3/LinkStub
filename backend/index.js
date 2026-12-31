@@ -102,9 +102,23 @@ const getStatsStmt = db.prepare(`
 `);
 
 const getLinkByCodeStmt = db.prepare(`
-  SELECT original_url AS originalUrl
+  SELECT code, original_url AS originalUrl
   FROM links
   WHERE code = ?
+`);
+
+const getLinkByCodeInsensitiveStmt = db.prepare(`
+  SELECT code, original_url AS originalUrl
+  FROM links
+  WHERE code = ? COLLATE NOCASE
+  LIMIT 1
+`);
+
+const findExistingCodeStmt = db.prepare(`
+  SELECT 1
+  FROM links
+  WHERE code = ? COLLATE NOCASE
+  LIMIT 1
 `);
 
 const incrementClicksStmt = db.prepare(`
@@ -171,10 +185,17 @@ app.post("/api/links", async (req, res) => {
   }
 
   const { url, customCode } = result.data;
+  const normalizedCustomCode = customCode ? customCode.toLowerCase() : "";
 
-  if (customCode && RESERVED_CODES.has(customCode.toLowerCase())) {
+  if (normalizedCustomCode && RESERVED_CODES.has(normalizedCustomCode)) {
     return res.status(400).json({
       error: "This code is reserved. Please choose another.",
+    });
+  }
+
+  if (normalizedCustomCode && findExistingCodeStmt.get(normalizedCustomCode)) {
+    return res.status(409).json({
+      error: "The provided code is already taken. Please choose another.",
     });
   }
 
@@ -234,18 +255,22 @@ app.get("/api/stats", (req, res) => {
 });
 
 // 4. Usuwanie linku
-app.delete("/api/links/:code", (req, res) => {
+app.get("/:code", (req, res) => {
   try {
-    const result = deleteLinkStmt.run(req.params.code, req.ownerToken);
+    const requestedCode = req.params.code;
+    const link =
+      getLinkByCodeStmt.get(requestedCode) ||
+      getLinkByCodeInsensitiveStmt.get(requestedCode);
 
-    if (result.changes === 0) {
-      return res.status(404).json({ error: "Link not found" });
+    if (!link) {
+      return res.status(404).send("Link not found");
     }
 
-    res.status(204).send();
+    incrementClicksStmt.run(new Date().toISOString(), link.code);
+    res.redirect(302, link.originalUrl);
   } catch (error) {
-    console.error("Error while deleting link:", error);
-    res.status(500).json({ error: "An error occurred while deleting the link" });
+    console.error("Error while redirecting:", error);
+    res.status(500).send("An error occurred while redirecting");
   }
 });
 

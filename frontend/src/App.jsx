@@ -157,6 +157,9 @@ export default function App() {
           className="field field-slug"
           type="text"
           placeholder="Your custom slug"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={customCode}
           onChange={(e) => setCustomCode(e.target.value)}
         />
