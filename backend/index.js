@@ -16,14 +16,64 @@ const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
 const FRONTEND_URL = process.env.FRONTEND_URL?.replace(/\/+$/, "");
 
-app.use(cors(FRONTEND_URL ? { origin: FRONTEND_URL } : undefined));
+app.use(cors(FRONTEND_URL ? { origin: FRONTEND_URL, credentials: true } : undefined));
 app.use(express.json());
 
 const RESERVED_CODES = new Set(["api", "health", "assets"]);
+const OWNER_COOKIE = "linkstub_owner";
+
+// Jednorazowa migracja bazy (nie usuwa istniejących linków)
+const columns = db.prepare("PRAGMA table_info(links)").all();
+if (!columns.some((col) => col.name === "owner_token")) {
+  db.exec("ALTER TABLE links ADD COLUMN owner_token TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_links_owner_token ON links(owner_token)");
+}
+
+function getCookie(req, name) {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const eqIndex = trimmed.indexOf("=");
+    if (eqIndex === -1) continue;
+    if (trimmed.slice(0, eqIndex) === name) {
+      try {
+        return decodeURIComponent(trimmed.slice(eqIndex + 1));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function ensureOwner(req, res, next) {
+  const existing = getCookie(req, OWNER_COOKIE);
+  if (existing && /^[a-zA-Z0-9_-]{20,64}$/.test(existing)) {
+    req.ownerToken = existing;
+    return next();
+  }
+
+  const token = nanoid(24);
+  const isHttps =
+    req.secure ||
+    String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
+
+  res.cookie(OWNER_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttps,
+    maxAge: 1000 * 60 * 60 * 24 * 365, // 1 rok
+    path: "/",
+  });
+
+  req.ownerToken = token;
+  next();
+}
 
 const insertLinkStmt = db.prepare(`
-  INSERT INTO links (code, original_url, created_at)
-  VALUES (?, ?, ?)
+  INSERT INTO links (code, original_url, created_at, owner_token)
+  VALUES (?, ?, ?, ?)
 `);
 
 const getAllLinksStmt = db.prepare(`
@@ -34,12 +84,13 @@ const getAllLinksStmt = db.prepare(`
     created_at AS createdAt,
     last_clicked_at AS lastClickedAt
   FROM links
+  WHERE owner_token = ?
   ORDER BY created_at DESC
 `);
 
 const deleteLinkStmt = db.prepare(`
   DELETE FROM links
-  WHERE code = ?
+  WHERE code = ? AND owner_token = ?
 `);
 
 const getStatsStmt = db.prepare(`
@@ -47,6 +98,7 @@ const getStatsStmt = db.prepare(`
     COUNT(*) AS totalLinks,
     COALESCE(SUM(clicks), 0) AS totalClicks
   FROM links
+  WHERE owner_token = ?
 `);
 
 const getLinkByCodeStmt = db.prepare(`
@@ -97,11 +149,16 @@ const createLinkSchema = z.object({
 });
 
 const frontendDistPath = path.join(__dirname, "../frontend/dist");
+
+// Ustawia ciasteczko przed załadowaniem strony, żeby /api/links i /api/stats od razu miały ten sam token
+app.get("/", ensureOwner);
 app.use(express.static(frontendDistPath));
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+app.use("/api", ensureOwner);
 
 // 1. Tworzenie krótkiego linku
 app.post("/api/links", async (req, res) => {
@@ -125,7 +182,7 @@ app.post("/api/links", async (req, res) => {
   const createdAt = new Date().toISOString();
 
   try {
-    insertLinkStmt.run(code, url, createdAt);
+    insertLinkStmt.run(code, url, createdAt, req.ownerToken);
 
     const newLink = await formatLink({
       code,
@@ -156,7 +213,7 @@ app.post("/api/links", async (req, res) => {
 // 2. Pobranie listy linków
 app.get("/api/links", async (req, res) => {
   try {
-    const rows = getAllLinksStmt.all();
+    const rows = getAllLinksStmt.all(req.ownerToken);
     const links = await Promise.all(rows.map(formatLink));
     res.json(links);
   } catch (error) {
@@ -168,7 +225,7 @@ app.get("/api/links", async (req, res) => {
 // 3. Statystyki
 app.get("/api/stats", (req, res) => {
   try {
-    const stats = getStatsStmt.get();
+    const stats = getStatsStmt.get(req.ownerToken);
     res.json(stats);
   } catch (error) {
     console.error("Error while fetching stats:", error);
@@ -179,7 +236,7 @@ app.get("/api/stats", (req, res) => {
 // 4. Usuwanie linku
 app.delete("/api/links/:code", (req, res) => {
   try {
-    const result = deleteLinkStmt.run(req.params.code);
+    const result = deleteLinkStmt.run(req.params.code, req.ownerToken);
 
     if (result.changes === 0) {
       return res.status(404).json({ error: "Link not found" });
