@@ -89,6 +89,10 @@ const createLinkSchema = z.object({
     .or(z.literal("")), // Allows for an empty string, which will be ignored
 });
 
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
 app.get("/:code", (req, res) => {
   try{
     const code = req.params.code;
