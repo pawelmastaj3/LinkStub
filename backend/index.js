@@ -172,10 +172,6 @@ app.get("/api/stats", (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on ${BASE_URL}`);
-});
-
 app.delete("/api/links/:code", (req, res) => {
   try {
     const result = deleteLinkStmt.run(req.params.code);
@@ -189,4 +185,8 @@ app.delete("/api/links/:code", (req, res) => {
     console.error("Error while deleting link:", error);
     res.status(500).json({ error: "An error occurred while deleting the link" });
   }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server is running on ${BASE_URL}`);
 });
