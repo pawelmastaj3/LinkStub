@@ -8,10 +8,14 @@ import { db } from "./db.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`)
+.replace(/\/+$/,"");
+const FRONTEND_URL = process.env.FRONTEDN_URL?.replace(/\/+$/,"");
 
-app.use(cors());
+app.use(cors(FRONTEND_URL ? { origin: FRONTEND_URL } : undefined));
 app.use(express.json());
+
+const RESERVED_CODES = new Set(["api", "health"]);
 
 const insertLinkStmt = db.prepare(`
   INSERT INTO links (code, original_url, created_at)
@@ -68,21 +72,21 @@ async function formatLink(row) {
 // Schemat walidacji danych wejściowych dla POST /api/links
 const createLinkSchema = z.object({
   url: z
-    .string({ message: "Pole url jest wymagane" })
+    .string({ message: "Url is required" })
     .trim()
-    .url("Podaj poprawny adres URL (np. https://github.com)")
+    .url("Please enter a valid URL (e.g. https://github.com)")
     .refine(
       (val) => val.startsWith("http://") || val.startsWith("https://"),
-      "Adres musi zaczynać się od http:// lub https://"
+      "Url must start with http:// or https://"
     ),
   customCode: z
     .string()
     .trim()
-    .min(3, "Kod musi mieć co najmniej 3 znaki")
-    .max(20, "Kod nie może mieć więcej niż 20 znaków")
-    .regex(/^[a-zA-Z0-9-]+$/, "Kod może zawierać tylko litery, cyfry, myślniki")
+    .min(3, "Code must be at least 3 characters")
+    .max(20, "Code cannot be longer than 20 characters")
+    .regex(/^[a-zA-Z0-9-]+$/, "Code can only contain letters, numbers, and hyphens")
     .optional()
-    .or(z.literal("")), // Pozwala na pusty ciąg, który zostanie zignorowany
+    .or(z.literal("")), // Allows for an empty string, which will be ignored
 });
 
 app.get("/:code", (req, res) => {
@@ -91,14 +95,14 @@ app.get("/:code", (req, res) => {
     const link = getLinkByCodeStmt.get(code);
 
     if (!link) {
-      return res.status(404).send("Nie znaleziono linku");
+      return res.status(404).send("Link not found");
     }
     incrementClicksStmt.run(new Date().toISOString(), code);
     const now = new Date().toISOString();
     res.redirect(302, link.originalUrl);
   }catch (error) {
-    console.error("Błąd podczas przekierowania:", error);
-    res.status(500).send("Wystąpił błąd podczas przekierowania");
+    console.error("Error while redirecting:", error);
+    res.status(500).send("An error occurred while redirecting");
   }
 });
 
@@ -108,7 +112,7 @@ app.post("/api/links", async (req, res) => {
 
   if (!result.success) {
     return res.status(400).json({
-      error: result.error.issues[0]?.message || "Niepoprawne dane",
+      error: result.error.issues[0]?.message || "Invalid data",
     });
   }
 
@@ -132,16 +136,16 @@ app.post("/api/links", async (req, res) => {
     if (error.code === "SQLITE_CONSTRAINT_PRIMARYKEY") {
       if (customCode) {
         return res.status(409).json({
-          error: "Podany kod jest już zajęty. Wybierz inny.",
+          error: "The provided code is already taken. Please choose another.",
         });
       }
       return res.status(500).json({
-        error: "Kolizja losowego kodu, spróbuj ponownie.",
+        error: "Collision with random code, please try again.",
       });
     }
 
-    console.error("Błąd podczas tworzenia linku:", error);
-    res.status(500).json({ error: "Błąd serwera podczas zapisu linku" });
+    console.error("Error while creating link:", error);
+    res.status(500).json({ error: "An error occurred while saving the link" });
   }
 });
 
@@ -152,8 +156,8 @@ app.get("/api/links", async (req, res) => {
     const links = await Promise.all(rows.map(formatLink));
     res.json(links);
   } catch (error) {
-    console.error("Błąd podczas pobierania linków:", error);
-    return res.status(500).json({ error: "Wystąpił błąd podczas pobierania linków" });
+    console.error("Error while fetching links:", error);
+    return res.status(500).json({ error: "An error occurred while fetching links" });
   }
 });
 
@@ -163,13 +167,13 @@ app.get("/api/stats", (req, res) => {
     const stats = getStatsStmt.get();
     res.json(stats);
   } catch (error) {
-    console.error("Błąd podczas pobierania statystyk:", error);
-    return res.status(500).json({ error: "Wystąpił błąd podczas pobierania statystyk" });
+    console.error("Error while fetching stats:", error);
+    return res.status(500).json({ error: "An error occurred while fetching stats" });
   }
 });
 
 app.listen(PORT, () => {
-  console.log(`Serwer działa na ${BASE_URL}`);
+  console.log(`Server is running on ${BASE_URL}`);
 });
 
 app.delete("/api/links/:code", (req, res) => {
@@ -177,12 +181,12 @@ app.delete("/api/links/:code", (req, res) => {
     const result = deleteLinkStmt.run(req.params.code);
 
     if (result.changes === 0) {
-      return res.status(404).json({ error: "Nie znaleziono linku do usunięcia" });
+      return res.status(404).json({ error: "Link not found" });
     }
 
     res.status(204).send();
   } catch (error) {
-    console.error("Błąd podczas usuwania linku:", error);
-    res.status(500).json({ error: "Wystąpił błąd podczas usuwania linku" });
+    console.error("Error during redirect:", error);
+    res.status(500).json({ error: "An error occurred during deleting the link" });
   }
 });

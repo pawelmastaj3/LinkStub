@@ -18,9 +18,14 @@ export default function App() {
     try {
       const res = await fetch(`${API_URL}/api/links`);
       const data = await res.json();
-      setLinks(data.reverse());
+      if (!res.ok) {
+        setError(data.error || "Failed to fetch links from backend");
+        return;
+      }
+      setLinks(Array.isArray(data) ? data : []);
+      setError("");
     } catch {
-      setError("Nie udało się połączyć z backendem (czy działa na porcie 3000?)");
+      setError("Failed to connect to backend (is it running on port 3000?)");
     }
   }
 
@@ -30,7 +35,7 @@ export default function App() {
       const data = await res.json();
       setStats(data);
     } catch {
-      setError("Nie udało się pobrać statystyk z backendu");
+      setError("Failed to fetch stats from backend");
     }
   }
 
@@ -78,7 +83,7 @@ export default function App() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Coś poszło nie tak");
+        setError(data.error || "Something went wrong while shortening the link");
         return;
       }
 
@@ -86,7 +91,7 @@ export default function App() {
       setUrl("");
       setCustomCode("");
     } catch {
-      setError("Błąd połączenia z serwerem");
+      setError("Failed to connect to backend");
     } finally {
       setLoading(false);
     }
@@ -116,7 +121,7 @@ export default function App() {
         setCopiedCode((current) => (current === code ? null : current));
       }, 2000);
     } catch (err) {
-      console.error("Nie udało się skopiować do schowka:", err);
+      console.error("Failed to copy to clipboard:", err);
     }
   }
 
@@ -124,17 +129,17 @@ export default function App() {
     <main className="page">
       <header className="hero">
         <div className="brand">
-          <span className="brand-tag">Skracacz &amp; QR &amp; Notatnik</span>
+          <span className="brand-tag">Shorting tool &amp; QR &amp; Notes</span>
           <h1 className="brand-title">Mini-Bitly</h1>
         </div>
 
         <div className="stats-strip" aria-label="Statystyki">
           <div className="stat-box">
-            <span className="stat-label">Linki</span>
+            <span className="stat-label">Links</span>
             <strong className="stat-value">{stats.totalLinks}</strong>
           </div>
           <div className="stat-box">
-            <span className="stat-label">Kliknięcia</span>
+            <span className="stat-label">Clicks</span>
             <strong className="stat-value stat-accent">{stats.totalClicks}</strong>
           </div>
         </div>
@@ -144,19 +149,19 @@ export default function App() {
         <input
           className="field field-url"
           type="text"
-          placeholder="Wklej link, np. https://github.com"
+          placeholder="Paste a URL, e.g. https://github.com"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
         <input
           className="field field-slug"
           type="text"
-          placeholder="Twój skrót"
+          placeholder="Your custom slug"
           value={customCode}
           onChange={(e) => setCustomCode(e.target.value)}
         />
         <button className="btn btn-primary" type="submit" disabled={loading}>
-          {loading ? "Skracam..." : "Skróć →"}
+          {loading ? "Shortening..." : "Shorten →"}
         </button>
       </form>
 
@@ -164,7 +169,7 @@ export default function App() {
         <input
           className="field field-search"
           type="text"
-          placeholder="Szukaj po linku lub skrócie..."
+          placeholder="Search by URL or slug..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -182,8 +187,8 @@ export default function App() {
       {filteredLinks.length === 0 ? (
         <div className="empty-state">
           {query
-            ? `Brak linków pasujących do „${searchQuery}”.`
-            : "Nie masz jeszcze żadnych skróconych linków — wklej pierwszy adres powyżej."}
+            ? `No links matching „${searchQuery}”.`
+            : "You don't have any shortened links yet — paste the first URL above."}
         </div>
       ) : (
         <section className="ticket-list" aria-label="Lista linków">
@@ -201,7 +206,7 @@ export default function App() {
                     {link.shortUrl}
                   </a>
                   <span className="clicks-badge">
-                    {link.clicks} klik.
+                    {link.clicks} clicks
                   </span>
                 </div>
 
@@ -215,14 +220,14 @@ export default function App() {
                     className={`btn btn-small ${copiedCode === link.code ? "btn-copied" : ""}`}
                     onClick={() => handleCopy(link.shortUrl, link.code)}
                   >
-                    {copiedCode === link.code ? "✓ Skopiowano" : "Kopiuj"}
+                    {copiedCode === link.code ? "✓ Copied" : "Copy"}
                   </button>
                   <button
                     type="button"
                     className="btn btn-small btn-ghost-danger"
                     onClick={() => setLinkToDelete(link)}
                   >
-                    Usuń
+                    Delete
                   </button>
                 </div>
               </div>
@@ -231,7 +236,7 @@ export default function App() {
                 type="button"
                 className="ticket-stub"
                 onClick={() => setSelectedQR(link)}
-                title="Powiększ kod QR"
+                title="Enlarge QR code"
               >
                 <img
                   className="qr-thumb"
@@ -240,7 +245,7 @@ export default function App() {
                   width={76}
                   height={76}
                 />
-                <span className="qr-caption">Powiększ</span>
+                <span className="qr-caption">Enlarge</span>
               </button>
             </article>
           ))}
@@ -270,7 +275,7 @@ export default function App() {
               className="btn btn-primary"
               onClick={() => setSelectedQR(null)}
             >
-              Zamknij
+              Close
             </button>
           </div>
         </div>
@@ -306,10 +311,10 @@ export default function App() {
               </div>
               <div>
                 <h3 id="delete-modal-title" className="modal-title">
-                  Usunąć ten link?
+                  Delete Link?
                 </h3>
                 <p className="modal-subtitle">
-                  Tej operacji nie można cofnąć. Link przestanie działać.
+                  This action cannot be undone. The link will stop working.
                 </p>
               </div>
             </div>
@@ -327,14 +332,14 @@ export default function App() {
                 className="btn"
                 onClick={() => setLinkToDelete(null)}
               >
-                Anuluj
+                Cancel
               </button>
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={confirmDelete}
               >
-                Usuń link
+                Delete link
               </button>
             </div>
           </div>
