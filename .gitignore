@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.local
+
+# Baza SQLite i pliki tymczasowe
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Stare lokalne dane z wersji JSON
+backend/links.json
+
+# Pliki systemowe
+.DS_Store
+Thumbs.db
