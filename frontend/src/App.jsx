@@ -129,7 +129,7 @@ export default function App() {
     <main className="page">
       <header className="hero">
         <div className="brand">
-          <span className="brand-tag">Shorting tool &amp; QR &amp; Notes</span>
+          <span className="brand-tag">Url Shortener &amp; QR</span>
           <h1 className="brand-title">LinkStub</h1>
         </div>
 
